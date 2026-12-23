@@ -1,0 +1,37 @@
+name: Render External Keep-Alive
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: render-keep-alive
+  cancel-in-progress: true
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping Render & Primary Health Endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          TS=$(date +%s)
+          for URL in \
+            "https://hakikibilet.onrender.com/api/health?cb=${TS}" \
+            "https://hakikibilet.com/api/health?cb=${TS}"
+          do
+            echo "Pinging ${URL}"
+            HTTP_CODE=$(curl --fail --silent --show-error \
+              --max-time 60 \
+              --retry 2 \
+              --retry-delay 5 \
+              -o /tmp/health_resp.txt \
+              -w "%{http_code}" \
+              -H "Cache-Control: no-cache" \
+              -H "User-Agent: Mozilla/5.0 (compatible; HakikiKeepAlive/2.0)" \
+              "${URL}")
+            echo "-> HTTP ${HTTP_CODE}: $(cat /tmp/health_resp.txt)"
+          done

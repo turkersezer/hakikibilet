@@ -201,9 +201,22 @@ async def maintenance_middleware(request: Request, call_next):
     if path == "/admin/lock":
         return await call_next(request)
 
-    # Sağlık kontrolü (Render uykusunu önleyen UptimeRobot / Keep-alive ping'i için 200 döner)
+    # Sağlık kontrolü (Render uykusunu önleyen dış GitHub Actions / UptimeRobot / Keep-alive ping'i için 200 döner)
     if path in ("/api/health", "/health"):
-        return JSONResponse(content={"status": "ok", "service": "hakikibilet", "status_code": 200}, status_code=200)
+        health_headers = {
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "Expires": "0",
+            "CDN-Cache-Control": "no-store",
+            "Cloudflare-CDN-Cache-Control": "no-store",
+        }
+        if request.method == "HEAD":
+            return Response(status_code=200, headers=health_headers)
+        return JSONResponse(
+            content={"status": "ok", "service": "hakikibilet", "status_code": 200, "ts": int(time.time())},
+            status_code=200,
+            headers=health_headers,
+        )
 
     # Bakım modu devredeyse ve tarayıcıda yönetici çerezi yoksa vitrin sayfasını sun
     if settings.MAINTENANCE_MODE:

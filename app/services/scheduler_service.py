@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import time
 import urllib.request
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.config import settings
@@ -35,17 +36,22 @@ async def scheduled_render_keep_alive_ping():
     render_ext = (os.getenv("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
     if render_ext and render_ext.startswith("http"):
         targets.append(f"{render_ext}/api/health")
+    direct_render = "https://hakikibilet.onrender.com/api/health"
+    if direct_render not in targets:
+        targets.append(direct_render)
     domain = (getattr(settings, "APP_DOMAIN", "hakikibilet.com") or "hakikibilet.com").strip()
     primary_health = f"https://{domain}/api/health"
     if primary_health not in targets:
         targets.append(primary_health)
 
+    ts = int(time.time())
     for url in targets:
+        ping_url = f"{url}?cb={ts}"
         try:
-            status = await asyncio.to_thread(_ping_url_sync, url)
-            logger.info(f"💓 [KEEP-ALIVE] Render uyku önleyici ping başarılı: {url} (HTTP {status})")
+            status = await asyncio.to_thread(_ping_url_sync, ping_url)
+            logger.info(f"💓 [KEEP-ALIVE] Render uyku önleyici ping başarılı: {ping_url} (HTTP {status})")
         except Exception as e:
-            logger.debug(f"⚠️ [KEEP-ALIVE] Ping uyarısı ({url}): {e}")
+            logger.debug(f"⚠️ [KEEP-ALIVE] Ping uyarısı ({ping_url}): {e}")
 
 
 async def scheduled_price_and_campaign_check():
